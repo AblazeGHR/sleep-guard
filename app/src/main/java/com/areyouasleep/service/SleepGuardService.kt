@@ -37,6 +37,7 @@ import com.areyouasleep.core.formatPosition
 import com.areyouasleep.data.Bookmark
 import com.areyouasleep.data.GuardSettings
 import com.areyouasleep.data.GuardStore
+import com.areyouasleep.data.PauseMode
 import com.areyouasleep.data.Phase
 import com.areyouasleep.key.AwakeSignalWatcher
 import com.areyouasleep.tile.GuardTileService
@@ -248,10 +249,10 @@ class SleepGuardService : Service() {
         }
     }
 
-    /** 计时到了：开了渐弱就先慢慢降音量，否则直接暂停 */
+    /** 计时到了：选了渐弱模式就先慢慢降音量，否则直接暂停 */
     private fun onTimeout() {
         if (GuardState.phase.value != Phase.ARMED) return
-        if (settings.fadeEnabled && audio.currentVolume() > 0) {
+        if (settings.pauseMode == PauseMode.FADE && audio.currentVolume() > 0) {
             startFade()
         } else {
             triggerSleep()
@@ -279,7 +280,7 @@ class SleepGuardService : Service() {
         fadeJob = scope.launch {
             var vol = start
             while (isActive && vol > 0) {
-                delay(settings.fadeIntervalSec * 1000L)
+                delay(settings.fadeIntervalMin * 60_000L)
                 if (!isActive) break
                 val next = (vol - settings.fadeStep).coerceAtLeast(0)
                 vol = audio.setMusicVolume(next)

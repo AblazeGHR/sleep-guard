@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.math.roundToInt
 
 private val Context.ds: DataStore<Preferences> by preferencesDataStore(name = "sleep_guard")
 
@@ -27,9 +28,12 @@ object GuardStore {
     private val K_RESUME = intPreferencesKey("resume_minutes")
     private val K_EARPHONE = booleanPreferencesKey("earphone_trigger")
     private val K_HAPTIC = booleanPreferencesKey("haptic_feedback")
-    private val K_FADE = booleanPreferencesKey("fade_enabled")
+    private val K_PAUSE_MODE = stringPreferencesKey("pause_mode")
     private val K_FADE_STEP = intPreferencesKey("fade_step")
-    private val K_FADE_INTERVAL = intPreferencesKey("fade_interval_sec")
+    private val K_FADE_INTERVAL_MIN = intPreferencesKey("fade_interval_min")
+    // 0.2.0 的旧字段，只用于一次性迁移，迁移后会被删掉
+    private val K_LEGACY_FADE = booleanPreferencesKey("fade_enabled")
+    private val K_LEGACY_FADE_INTERVAL_SEC = intPreferencesKey("fade_interval_sec")
     private val K_ONBOARDED = booleanPreferencesKey("onboarded")
     private val K_BOOKMARKS = stringPreferencesKey("bookmarks")
     private val K_SNAPSHOT = stringPreferencesKey("last_snapshot")
@@ -39,14 +43,23 @@ object GuardStore {
     }
 
     fun settings(context: Context): Flow<GuardSettings> = context.ds.safe().map { p ->
+        val mode = when (p[K_PAUSE_MODE]) {
+            "fade" -> PauseMode.FADE
+            "direct" -> PauseMode.DIRECT
+            // 没写过新字段时，看 0.2.0 的开关
+            else -> if (p[K_LEGACY_FADE] == true) PauseMode.FADE else PauseMode.DIRECT
+        }
+        val intervalMin = p[K_FADE_INTERVAL_MIN]
+            ?: p[K_LEGACY_FADE_INTERVAL_SEC]?.let { (it / 60f).roundToInt().coerceIn(1, 30) }
+            ?: 3
         GuardSettings(
             armedMinutes = p[K_ARMED] ?: 15,
             resumeMinutes = p[K_RESUME] ?: 5,
             earphoneTrigger = p[K_EARPHONE] ?: true,
             hapticFeedback = p[K_HAPTIC] ?: true,
-            fadeEnabled = p[K_FADE] ?: false,
+            pauseMode = mode,
             fadeStep = p[K_FADE_STEP] ?: 1,
-            fadeIntervalSec = p[K_FADE_INTERVAL] ?: 4,
+            fadeIntervalMin = intervalMin,
         )
     }
 
@@ -59,9 +72,12 @@ object GuardStore {
             p[K_RESUME] = next.resumeMinutes.coerceIn(1, 30)
             p[K_EARPHONE] = next.earphoneTrigger
             p[K_HAPTIC] = next.hapticFeedback
-            p[K_FADE] = next.fadeEnabled
+            p[K_PAUSE_MODE] = if (next.pauseMode == PauseMode.FADE) "fade" else "direct"
             p[K_FADE_STEP] = next.fadeStep.coerceIn(1, 5)
-            p[K_FADE_INTERVAL] = next.fadeIntervalSec.coerceIn(2, 30)
+            p[K_FADE_INTERVAL_MIN] = next.fadeIntervalMin.coerceIn(1, 30)
+            // 新字段写进去之后，旧字段就没用了
+            p.remove(K_LEGACY_FADE)
+            p.remove(K_LEGACY_FADE_INTERVAL_SEC)
         }
     }
 

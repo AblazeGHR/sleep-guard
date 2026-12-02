@@ -1,6 +1,7 @@
 package com.areyouasleep.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -33,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.areyouasleep.data.GuardSettings
 import com.areyouasleep.data.GuardStore
+import com.areyouasleep.data.PauseMode
 import com.areyouasleep.util.Permissions
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -108,15 +111,21 @@ fun SettingsScreen(
             )
         }
 
-        SectionCard("渐弱") {
-            SwitchRow(
-                title = "到时先渐弱，再暂停",
-                subtitle = "不直接掐断，把音量一格一格降到 0 才暂停，适合快睡着的时候",
-                checked = settings.fadeEnabled,
-                onCheckedChange = { v -> save { it.copy(fadeEnabled = v) } },
+        SectionCard("无动作到点之后") {
+            ModeOption(
+                selected = settings.pauseMode == PauseMode.DIRECT,
+                title = "无动作后暂停",
+                desc = "直接停下播放，干净利落",
+                onClick = { save { it.copy(pauseMode = PauseMode.DIRECT) } },
             )
-            if (settings.fadeEnabled) {
-                Spacer(Modifier.height(10.dp))
+            ModeOption(
+                selected = settings.pauseMode == PauseMode.FADE,
+                title = "无动作后降低音量直到暂停",
+                desc = "每隔一段时间降一点，降到静音才暂停，更像自然睡着",
+                onClick = { save { it.copy(pauseMode = PauseMode.FADE) } },
+            )
+            if (settings.pauseMode == PauseMode.FADE) {
+                Spacer(Modifier.height(8.dp))
                 SliderRow(
                     title = "每次降低",
                     value = settings.fadeStep,
@@ -127,15 +136,15 @@ fun SettingsScreen(
                 )
                 SliderRow(
                     title = "每隔多久降一次",
-                    value = settings.fadeIntervalSec,
-                    range = 2f..30f,
-                    steps = 27,
-                    unit = "秒",
-                    onChange = { v -> save { it.copy(fadeIntervalSec = v) } },
+                    value = settings.fadeIntervalMin,
+                    range = 1f..30f,
+                    steps = 28,
+                    unit = "分钟",
+                    onChange = { v -> save { it.copy(fadeIntervalMin = v) } },
                 )
                 Text(
-                    "音量格数由系统决定，一般是 15 格。从 8 格开始、每次降 1 格、每 4 秒一次，大约半分钟静音。" +
-                        "渐弱过程中按音量 + 取消并重新计时，按 - 额外多降两格。",
+                    "音量格数由系统决定，一般是 15 格。8 格音量、每次降 1 格、每 3 分钟一次，大约 24 分钟静音。" +
+                        "过程中按音量 + 取消并重新计时，按 - 额外多降两格。",
                     fontSize = 11.sp,
                     color = TextSecondary,
                     lineHeight = 17.sp,
@@ -211,12 +220,39 @@ fun SettingsScreen(
         ) {
             Column(Modifier.weight(1f)) {
                 Text("睡了吗", fontSize = 13.sp, color = TextPrimary)
-                Text("v0.2.0 · com.areyouasleep", fontSize = 11.sp, color = TextSecondary)
+                Text("v0.2.1 · com.areyouasleep", fontSize = 11.sp, color = TextSecondary)
             }
             Text("本地运行", fontSize = 11.sp, color = AccentDim)
         }
 
         Spacer(Modifier.height(38.dp))
+    }
+}
+
+@Composable
+private fun ModeOption(
+    selected: Boolean,
+    title: String,
+    desc: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        RadioButton(selected = selected, onClick = onClick)
+        Column(Modifier.weight(1f).padding(top = 9.dp)) {
+            Text(
+                title,
+                fontSize = 14.sp,
+                color = if (selected) Accent else TextPrimary,
+            )
+            Text(desc, fontSize = 11.sp, color = TextSecondary, lineHeight = 16.sp)
+        }
     }
 }
 

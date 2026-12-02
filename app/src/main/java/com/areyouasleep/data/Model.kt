@@ -1,17 +1,25 @@
 package com.areyouasleep.data
 
+/** 无动作到点之后做什么 */
+enum class PauseMode {
+    /** 直接暂停 */
+    DIRECT,
+
+    /** 一点一点降音量，直到静音才暂停 */
+    FADE,
+}
+
 /** 用户可配置项 */
 data class GuardSettings(
     val armedMinutes: Int = 15,
     val resumeMinutes: Int = 5,
     val earphoneTrigger: Boolean = true,
     val hapticFeedback: Boolean = true,
-    /** 到时后不直接暂停，先把音量一路降下去 */
-    val fadeEnabled: Boolean = false,
-    /** 每步降几格音量 */
+    val pauseMode: PauseMode = PauseMode.DIRECT,
+    /** 渐弱时每步降几格音量 */
     val fadeStep: Int = 1,
-    /** 每步间隔几秒 */
-    val fadeIntervalSec: Int = 4,
+    /** 渐弱时每步间隔几分钟 */
+    val fadeIntervalMin: Int = 3,
 )
 
 enum class Phase {
