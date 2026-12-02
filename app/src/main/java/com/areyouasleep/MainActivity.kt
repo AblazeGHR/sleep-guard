@@ -97,6 +97,8 @@ private fun Root() {
     val lastBookmark by GuardState.lastBookmark.collectAsStateWithLifecycle()
     val pausedVia by GuardState.pausedVia.collectAsStateWithLifecycle()
     val bookmarkCaptured by GuardState.bookmarkCaptured.collectAsStateWithLifecycle()
+    val fadeVolume by GuardState.fadeVolume.collectAsStateWithLifecycle()
+    val fadeMax by GuardState.fadeMax.collectAsStateWithLifecycle()
     val nls by GuardState.nlsEnabled.collectAsStateWithLifecycle()
     val battery by GuardState.batteryIgnored.collectAsStateWithLifecycle()
 
@@ -176,6 +178,8 @@ private fun Root() {
                     lastBookmark = latestBookmark,
                     pausedVia = pausedVia,
                     bookmarkCaptured = bookmarkCaptured,
+                    fadeVolume = fadeVolume,
+                    fadeMax = fadeMax,
                     nlsEnabled = nls,
                     onStart = {
                         SleepGuardService.start(context)
@@ -190,6 +194,7 @@ private fun Root() {
                     onStop = { SleepGuardService.stop(context) },
                     onPauseNow = { SleepGuardService.pauseNow(context) },
                     onResumeNow = { SleepGuardService.resumeNow(context) },
+                    onCancelFade = { SleepGuardService.iAmAwake(context) },
                     onOpenNls = { Permissions.openNlsSettings(context) },
                     onOpenHistory = { tab = 1 },
                     onMinutesChange = { minutes ->

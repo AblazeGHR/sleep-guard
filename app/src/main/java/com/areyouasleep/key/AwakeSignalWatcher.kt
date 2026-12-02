@@ -25,6 +25,9 @@ import androidx.core.content.ContextCompat
  *    - ACTION_USER_PRESENT：亮屏后解锁，误判率极低
  *    - ACTION_SCREEN_ON 且未锁屏：抬起唤醒之类的小动作
  *    刻意不听「亮屏 + 锁屏界面」——那多半是来通知时屏幕闪一下，人可能睡得很沉。
+ *
+ * 注意这里不做「程序改音量」的过滤：渐弱模式每几秒就会 setStreamVolume 一次，
+ * 用时间窗口屏蔽会把用户真正的按键也一起吃掉。判断交给上层比较「当前音量 vs 我们设的值」。
  */
 class AwakeSignalWatcher(
     private val context: Context,
@@ -35,7 +38,6 @@ class AwakeSignalWatcher(
 
     private val handler = Handler(Looper.getMainLooper())
     private var lastFiredAt = 0L
-    private var suppressUntil = 0L
 
     private val keyguard: KeyguardManager? =
         context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
@@ -103,17 +105,8 @@ class AwakeSignalWatcher(
         runCatching { context.unregisterReceiver(screenReceiver) }
     }
 
-    /**
-     * 我们自己调 setStreamVolume（还原音量）时也会触发观察者，
-     * 得在这段时间里闭嘴，否则会把「程序改音量」误判成「用户按键」，自己续播自己。
-     */
-    fun suppress(durationMs: Long = 1200L) {
-        suppressUntil = SystemClock.elapsedRealtime() + durationMs
-    }
-
     private fun fire(signal: Signal) {
         val now = SystemClock.elapsedRealtime()
-        if (now < suppressUntil) return
         // 一次按键可能同时触发 ContentObserver 和广播，去抖
         if (now - lastFiredAt < 150L) return
         lastFiredAt = now

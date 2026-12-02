@@ -18,6 +18,10 @@ object GuardState {
     val pausedVia = MutableStateFlow<String?>(null)
     /** 本次暂停有没有真的拿到播放进度（纯焦点模式下拿不到） */
     val bookmarkCaptured = MutableStateFlow(true)
+    /** 渐弱中的当前音量格数 */
+    val fadeVolume = MutableStateFlow(0)
+    /** 媒体音量的最大格数，用来算百分比 */
+    val fadeMax = MutableStateFlow(0)
     val nlsEnabled = MutableStateFlow(false)
     val batteryIgnored = MutableStateFlow(false)
 }

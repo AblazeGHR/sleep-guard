@@ -106,12 +106,34 @@ class AudioController(private val context: Context) {
         pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
     }.getOrDefault(pkg)
 
+    // ---------- 音量 ----------
+
+    fun currentVolume(): Int = runCatching {
+        audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0
+    }.getOrDefault(0)
+
+    fun maxVolume(): Int = runCatching {
+        audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC) ?: 0
+    }.getOrDefault(0)
+
+    /** 设置媒体音量，返回系统实际落在的值（可能被 clamp） */
+    fun setMusicVolume(index: Int): Int {
+        val am = audioManager ?: return index
+        runCatching {
+            val target = index.coerceIn(0, am.getStreamMaxVolume(AudioManager.STREAM_MUSIC))
+            am.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
+        }
+        return currentVolume()
+    }
+
     // ---------- 暂停 ----------
 
-    fun pauseAll(): Report {
-        val volume = runCatching {
-            audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0
-        }.getOrDefault(0)
+    /**
+     * @param volumeHint 暂停瞬间的音量。渐弱到 0 才暂停时，得传渐弱开始前的音量，
+     *                   否则续播时按「暂停时的音量」恢复会恢复成 0，用户就听不见了。
+     */
+    fun pauseAll(volumeHint: Int? = null): Report {
+        val volume = volumeHint ?: currentVolume()
 
         val playing = playingControllers()
         if (playing.isNotEmpty()) {

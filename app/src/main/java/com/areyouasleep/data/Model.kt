@@ -6,6 +6,12 @@ data class GuardSettings(
     val resumeMinutes: Int = 5,
     val earphoneTrigger: Boolean = true,
     val hapticFeedback: Boolean = true,
+    /** 到时后不直接暂停，先把音量一路降下去 */
+    val fadeEnabled: Boolean = false,
+    /** 每步降几格音量 */
+    val fadeStep: Int = 1,
+    /** 每步间隔几秒 */
+    val fadeIntervalSec: Int = 4,
 )
 
 enum class Phase {
@@ -14,6 +20,9 @@ enum class Phase {
 
     /** 正在计时，等用户按音量键 */
     ARMED,
+
+    /** 计时到了，音量正在一格一格往下走 */
+    FADING,
 
     /** 已暂停，等用户按音量键续播 */
     PAUSED,

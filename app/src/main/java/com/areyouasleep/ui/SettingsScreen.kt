@@ -108,6 +108,41 @@ fun SettingsScreen(
             )
         }
 
+        SectionCard("渐弱") {
+            SwitchRow(
+                title = "到时先渐弱，再暂停",
+                subtitle = "不直接掐断，把音量一格一格降到 0 才暂停，适合快睡着的时候",
+                checked = settings.fadeEnabled,
+                onCheckedChange = { v -> save { it.copy(fadeEnabled = v) } },
+            )
+            if (settings.fadeEnabled) {
+                Spacer(Modifier.height(10.dp))
+                SliderRow(
+                    title = "每次降低",
+                    value = settings.fadeStep,
+                    range = 1f..5f,
+                    steps = 3,
+                    unit = "格",
+                    onChange = { v -> save { it.copy(fadeStep = v) } },
+                )
+                SliderRow(
+                    title = "每隔多久降一次",
+                    value = settings.fadeIntervalSec,
+                    range = 2f..30f,
+                    steps = 27,
+                    unit = "秒",
+                    onChange = { v -> save { it.copy(fadeIntervalSec = v) } },
+                )
+                Text(
+                    "音量格数由系统决定，一般是 15 格。从 8 格开始、每次降 1 格、每 4 秒一次，大约半分钟静音。" +
+                        "渐弱过程中按音量 + 取消并重新计时，按 - 额外多降两格。",
+                    fontSize = 11.sp,
+                    color = TextSecondary,
+                    lineHeight = 17.sp,
+                )
+            }
+        }
+
         SectionCard("权限") {
             PermissionRow(
                 title = "通知使用权",
@@ -176,7 +211,7 @@ fun SettingsScreen(
         ) {
             Column(Modifier.weight(1f)) {
                 Text("睡了吗", fontSize = 13.sp, color = TextPrimary)
-                Text("v0.1.3 · com.areyouasleep", fontSize = 11.sp, color = TextSecondary)
+                Text("v0.2.0 · com.areyouasleep", fontSize = 11.sp, color = TextSecondary)
             }
             Text("本地运行", fontSize = 11.sp, color = AccentDim)
         }
@@ -191,13 +226,14 @@ private fun SliderRow(
     value: Int,
     range: ClosedFloatingPointRange<Float>,
     steps: Int,
+    unit: String = "分钟",
     onChange: (Int) -> Unit,
 ) {
     var local by remember(value) { mutableFloatStateOf(value.toFloat()) }
     Column(Modifier.padding(vertical = 2.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(title, fontSize = 14.sp, color = TextPrimary)
-            Text("${local.roundToInt()} 分钟", fontSize = 13.sp, color = Accent)
+            Text("${local.roundToInt()} $unit", fontSize = 13.sp, color = Accent)
         }
         Slider(
             value = local,

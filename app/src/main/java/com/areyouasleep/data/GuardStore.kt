@@ -27,6 +27,9 @@ object GuardStore {
     private val K_RESUME = intPreferencesKey("resume_minutes")
     private val K_EARPHONE = booleanPreferencesKey("earphone_trigger")
     private val K_HAPTIC = booleanPreferencesKey("haptic_feedback")
+    private val K_FADE = booleanPreferencesKey("fade_enabled")
+    private val K_FADE_STEP = intPreferencesKey("fade_step")
+    private val K_FADE_INTERVAL = intPreferencesKey("fade_interval_sec")
     private val K_ONBOARDED = booleanPreferencesKey("onboarded")
     private val K_BOOKMARKS = stringPreferencesKey("bookmarks")
     private val K_SNAPSHOT = stringPreferencesKey("last_snapshot")
@@ -41,6 +44,9 @@ object GuardStore {
             resumeMinutes = p[K_RESUME] ?: 5,
             earphoneTrigger = p[K_EARPHONE] ?: true,
             hapticFeedback = p[K_HAPTIC] ?: true,
+            fadeEnabled = p[K_FADE] ?: false,
+            fadeStep = p[K_FADE_STEP] ?: 1,
+            fadeIntervalSec = p[K_FADE_INTERVAL] ?: 4,
         )
     }
 
@@ -53,6 +59,9 @@ object GuardStore {
             p[K_RESUME] = next.resumeMinutes.coerceIn(1, 30)
             p[K_EARPHONE] = next.earphoneTrigger
             p[K_HAPTIC] = next.hapticFeedback
+            p[K_FADE] = next.fadeEnabled
+            p[K_FADE_STEP] = next.fadeStep.coerceIn(1, 5)
+            p[K_FADE_INTERVAL] = next.fadeIntervalSec.coerceIn(2, 30)
         }
     }
 

@@ -79,18 +79,21 @@ fun HomeScreen(
     lastBookmark: Bookmark?,
     pausedVia: String?,
     bookmarkCaptured: Boolean,
+    fadeVolume: Int,
+    fadeMax: Int,
     nlsEnabled: Boolean,
     onStart: () -> Unit,
     onStop: () -> Unit,
     onPauseNow: () -> Unit,
     onResumeNow: () -> Unit,
+    onCancelFade: () -> Unit,
     onOpenNls: () -> Unit,
     onOpenHistory: () -> Unit,
     onMinutesChange: (Int) -> Unit,
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
-    val active = phase == Phase.ARMED || phase == Phase.PAUSED
+    val active = phase == Phase.ARMED || phase == Phase.PAUSED || phase == Phase.FADING
 
     var dragging by remember { mutableStateOf(false) }
     var dialMinutes by remember { mutableFloatStateOf(armedMinutes.toFloat()) }
@@ -104,6 +107,7 @@ fun HomeScreen(
 
     val target = when (phase) {
         Phase.IDLE -> (idleMinutes / 60f).coerceIn(0f, 1f)
+        Phase.FADING -> if (fadeMax > 0) (fadeVolume.toFloat() / fadeMax).coerceIn(0f, 1f) else 0f
         Phase.DONE -> 0f
         else -> if (totalMs <= 0L) 1f else (remainingMs.toFloat() / totalMs).coerceIn(0f, 1f)
     }
@@ -126,12 +130,14 @@ fun HomeScreen(
 
     val ringColor = when (phase) {
         Phase.ARMED -> Accent
+        Phase.FADING -> Warn
         Phase.PAUSED -> Warn
         else -> TextSecondary
     }
 
     val ringLabel = when (phase) {
         Phase.IDLE -> formatClock((idleMinutes * 60_000L).toLong())
+        Phase.FADING -> if (fadeMax > 0) "$fadeVolume/$fadeMax" else "渐弱"
         Phase.DONE -> "已记录"
         else -> formatClock(remainingMs)
     }
@@ -143,6 +149,7 @@ fun HomeScreen(
             "转动圆环调时长 · 目前 $armedMinutes 分钟"
         }
         Phase.ARMED -> "这段时间里按一下音量键，计时就重来"
+        Phase.FADING -> "音量在往下走 · 按 + 取消，按 - 更快"
         Phase.PAUSED -> "按音量键，把刚才的声音叫回来"
         Phase.DONE -> "音频一直停着，明早再看记录"
     }
@@ -150,12 +157,14 @@ fun HomeScreen(
     val pillText = when (phase) {
         Phase.IDLE -> "待机"
         Phase.ARMED -> "守护中"
+        Phase.FADING -> "渐弱中"
         Phase.PAUSED -> "已暂停"
         Phase.DONE -> "已完成"
     }
     val pillColor = when (phase) {
         Phase.IDLE -> TextSecondary
         Phase.ARMED -> Accent
+        Phase.FADING -> Warn
         Phase.PAUSED -> Warn
         Phase.DONE -> AccentDim
     }
@@ -328,7 +337,11 @@ fun HomeScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = ringLabel,
-                        fontSize = if (phase == Phase.DONE) 34.sp else 48.sp,
+                        fontSize = when (phase) {
+                            Phase.DONE -> 34.sp
+                            Phase.FADING -> 40.sp
+                            else -> 48.sp
+                        },
                         fontWeight = FontWeight.Light,
                         color = TextPrimary,
                         letterSpacing = 1.sp,
@@ -352,6 +365,11 @@ fun HomeScreen(
 
                 Phase.ARMED -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     GradientButton(text = "现在暂停", onClick = onPauseNow)
+                    GhostButton(text = "结束", onClick = onStop)
+                }
+
+                Phase.FADING -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    GradientButton(text = "取消渐弱", onClick = onCancelFade)
                     GhostButton(text = "结束", onClick = onStop)
                 }
 

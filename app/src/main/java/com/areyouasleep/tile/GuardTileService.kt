@@ -33,7 +33,7 @@ class GuardTileService : TileService() {
         val tile = qsTile ?: return
         val phase = GuardState.phase.value
         tile.state = when (phase) {
-            Phase.ARMED, Phase.PAUSED -> Tile.STATE_ACTIVE
+            Phase.ARMED, Phase.PAUSED, Phase.FADING -> Tile.STATE_ACTIVE
             else -> Tile.STATE_INACTIVE
         }
         tile.label = "睡了吗"
@@ -41,6 +41,7 @@ class GuardTileService : TileService() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             tile.subtitle = when (phase) {
                 Phase.ARMED -> "守护中"
+                Phase.FADING -> "渐弱中"
                 Phase.PAUSED -> "已暂停"
                 Phase.DONE -> "已记录"
                 Phase.IDLE -> "未启动"
