@@ -19,3 +19,6 @@ captures/
 *.aab
 *.keystore
 !debug.keystore
+
+# Kotlin 编译器临时文件
+.kotlin/
