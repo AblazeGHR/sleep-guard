@@ -105,10 +105,8 @@ class SleepGuardService : Service() {
     private var fadeJob: Job? = null
     private var snapshotJob: Job? = null
     private var tickerJob: Job? = null
-    /** 渐弱开始前的音量，用来在续播时还原 */
-    private var fadeOriginalVolume = -1
-    /** 我们最后一次设下去的音量，用来分辨用户是「调大」还是「调小」 */
-    private var expectedVolume = -1
+    /** 渐弱开始时的音量，只在「降没了却没暂停成」时用来做补偿 */
+    private var fadeStartVolume = -1
     private var wakeLock: PowerManager.WakeLock? = null
     private var anchor: MediaSession? = null
     private var noisy: BroadcastReceiver? = null
@@ -196,8 +194,7 @@ class SleepGuardService : Service() {
         GuardState.bookmarkCaptured.value = true
         GuardState.fadeVolume.value = 0
         GuardState.fadeMax.value = 0
-        fadeOriginalVolume = -1
-        expectedVolume = -1
+        fadeStartVolume = -1
     }
 
     // ---------- 启动 ----------
@@ -265,8 +262,7 @@ class SleepGuardService : Service() {
         fadeJob?.cancel()
         val start = audio.currentVolume()
         val max = audio.maxVolume().coerceAtLeast(1)
-        fadeOriginalVolume = start
-        expectedVolume = start
+        fadeStartVolume = start
 
         GuardState.phase.value = Phase.FADING
         GuardState.fadeMax.value = max
@@ -275,69 +271,56 @@ class SleepGuardService : Service() {
         GuardState.remainingMs.value = 0
         updateNotification()
         refreshTile()
-        toast("音量开始渐弱，按音量 + 可以取消")
+        toast("音量开始逐级下降，归零就暂停")
 
         fadeJob = scope.launch {
-            var vol = start
-            while (isActive && vol > 0) {
-                delay(settings.fadeIntervalMin * 60_000L)
+            val intervalMs = settings.fadeIntervalMin * 60_000L
+            while (isActive) {
+                // 每轮都重新读当前音量：用户按 +/- 改的是真实音量，我们只负责接着往下推
+                if (audio.currentVolume() <= 0) break
+                delay(intervalMs)
                 if (!isActive) break
-                val next = (vol - settings.fadeStep).coerceAtLeast(0)
-                vol = audio.setMusicVolume(next)
-                expectedVolume = vol
-                GuardState.fadeVolume.value = vol
+                val next = (audio.currentVolume() - settings.fadeStep).coerceAtLeast(0)
+                val applied = audio.setMusicVolume(next)
+                GuardState.fadeVolume.value = applied
                 updateNotification()
+                if (applied <= 0) break
             }
-            if (isActive) triggerSleep(fadeOriginalVolume)
+            if (isActive) triggerSleep()
         }
     }
 
-    /** 用户把音量调大了：说明还醒着，取消渐弱并重新计时；音量保留他调后的值 */
+    /** 用户明确点了「取消渐弱」：回到计时状态 */
     private fun cancelFade() {
         fadeJob?.cancel()
-        expectedVolume = -1
         GuardState.phase.value = Phase.ARMED
-        toast("音量在往上走，已取消渐弱")
+        toast("已取消渐弱，重新计时")
         arm()
     }
 
     /**
-     * 渐弱期间收到音量键。方向决定是「醒着」还是「想更快睡」：
-     * 比我们设的值大 → 用户按了 +，取消渐弱；
-     * 比我们设的值小 → 用户按了 -，额外再降两格。
+     * 渐弱期间用户动了音量键。这里什么都不做——音量本来就是他在改，
+     * 我们只负责刷新显示。唯一要管的是：他自己按到 0 了，那就是该睡了，立刻暂停。
      */
-    private fun handleFadeVolumeChange() {
+    private fun onFadeVolumeTouched() {
         val current = audio.currentVolume()
-        val expected = expectedVolume
-        if (expected < 0) return
-        when {
-            current > expected -> cancelFade()
-
-            current < expected -> {
-                val next = (current - 2).coerceAtLeast(0)
-                val applied = audio.setMusicVolume(next)
-                expectedVolume = applied
-                GuardState.fadeVolume.value = applied
-                updateNotification()
-                if (applied == 0) {
-                    fadeJob?.cancel()
-                    triggerSleep(fadeOriginalVolume)
-                }
-            }
-
-            else -> Unit
+        GuardState.fadeVolume.value = current
+        updateNotification()
+        if (current <= 0) {
+            fadeJob?.cancel()
+            triggerSleep()
         }
     }
 
     // ---------- 睡着 ----------
 
-    private fun triggerSleep(volumeHint: Int? = null) {
+    private fun triggerSleep() {
         val phase = GuardState.phase.value
         if (phase != Phase.ARMED && phase != Phase.FADING) return
         timerJob?.cancel()
         fadeJob?.cancel()
 
-        val r = audio.pauseAll(volumeHint ?: fadeOriginalVolume.takeIf { phase == Phase.FADING })
+        val r = audio.pauseAll()
         report = r
         GuardState.pausedVia.value = r.via.name
         GuardState.bookmarkCaptured.value = r.targets.isNotEmpty()
@@ -363,9 +346,9 @@ class SleepGuardService : Service() {
             report = null
             toast("没找到正在播放的音频，继续守着")
             arm()
-            // 渐弱已经把人家的音量撸到 0 了，这时候得还回去，不然用户以为手机哑了
-            if (fadeOriginalVolume > 0 && audio.currentVolume() == 0) {
-                audio.setMusicVolume(fadeOriginalVolume)
+            // 异常补偿：音量被降到 0 却没能暂停成功，还回去，免得用户以为手机哑了
+            if (fadeStartVolume > 0 && audio.currentVolume() == 0) {
+                audio.setMusicVolume(fadeStartVolume)
             }
             return
         }
@@ -445,7 +428,7 @@ class SleepGuardService : Service() {
     private fun onAwakeSignal(signal: AwakeSignalWatcher.Signal) {
         when (GuardState.phase.value) {
             Phase.ARMED -> arm()
-            Phase.FADING -> if (signal == AwakeSignalWatcher.Signal.VOLUME) handleFadeVolumeChange()
+            Phase.FADING -> if (signal == AwakeSignalWatcher.Signal.VOLUME) onFadeVolumeTouched()
             Phase.PAUSED -> if (signal == AwakeSignalWatcher.Signal.VOLUME) resumeFromPause()
             else -> Unit
         }
@@ -551,10 +534,6 @@ class SleepGuardService : Service() {
             runCatching { it.release() }
         }
         anchor = null
-        // 渐弱留下的静音要还回去，否则用户第二天以为手机坏了
-        if (fadeOriginalVolume > 0 && audio.currentVolume() == 0) {
-            audio.setMusicVolume(fadeOriginalVolume)
-        }
         guardStateReset()
         if (foreground) {
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
@@ -611,7 +590,7 @@ class SleepGuardService : Service() {
         val body = when (phase) {
             Phase.ARMED -> np?.let { "${it.title} · ${formatPosition(it.positionMs)}" }
                 ?: "按一下音量键表示你还醒着"
-            Phase.FADING -> "按音量 + 取消渐弱，按音量 - 更快静音"
+            Phase.FADING -> "归零就暂停 · 音量键直接改音量"
             Phase.PAUSED, Phase.DONE -> bm?.let {
                 "《${it.title}》${formatPosition(it.positionMs)}" +
                     if (it.subtitle.isBlank()) "" else " · ${it.subtitle}"

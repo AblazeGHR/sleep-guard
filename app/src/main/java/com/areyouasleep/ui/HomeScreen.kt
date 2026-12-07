@@ -149,7 +149,7 @@ fun HomeScreen(
             "转动圆环调时长 · 目前 $armedMinutes 分钟"
         }
         Phase.ARMED -> "这段时间里按一下音量键，计时就重来"
-        Phase.FADING -> "音量在往下走 · 按 + 取消，按 - 更快"
+        Phase.FADING -> "音量逐级下降 · 降到 0 就暂停"
         Phase.PAUSED -> "按音量键，把刚才的声音叫回来"
         Phase.DONE -> "音频一直停着，明早再看记录"
     }

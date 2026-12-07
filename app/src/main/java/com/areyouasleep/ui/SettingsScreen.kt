@@ -144,7 +144,7 @@ fun SettingsScreen(
                 )
                 Text(
                     "音量格数由系统决定，一般是 15 格。8 格音量、每次降 1 格、每 3 分钟一次，大约 24 分钟静音。" +
-                        "过程中按音量 + 取消并重新计时，按 - 额外多降两格。",
+                        "过程中按音量 +/- 改的就是真实音量，不会被还原；一直往上加就永远到不了 0，也就不会暂停。",
                     fontSize = 11.sp,
                     color = TextSecondary,
                     lineHeight = 17.sp,
@@ -220,7 +220,7 @@ fun SettingsScreen(
         ) {
             Column(Modifier.weight(1f)) {
                 Text("睡了吗", fontSize = 13.sp, color = TextPrimary)
-                Text("v0.2.1 · com.areyouasleep", fontSize = 11.sp, color = TextSecondary)
+                Text("v0.2.2 · com.areyouasleep", fontSize = 11.sp, color = TextSecondary)
             }
             Text("本地运行", fontSize = 11.sp, color = AccentDim)
         }

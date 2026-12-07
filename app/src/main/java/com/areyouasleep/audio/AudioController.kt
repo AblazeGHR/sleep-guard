@@ -37,7 +37,6 @@ class AudioController(private val context: Context) {
     data class Report(
         val via: Via,
         val targets: List<Target>,
-        val volumeAtPause: Int,
     )
 
     private val audioManager: AudioManager? =
@@ -128,13 +127,7 @@ class AudioController(private val context: Context) {
 
     // ---------- 暂停 ----------
 
-    /**
-     * @param volumeHint 暂停瞬间的音量。渐弱到 0 才暂停时，得传渐弱开始前的音量，
-     *                   否则续播时按「暂停时的音量」恢复会恢复成 0，用户就听不见了。
-     */
-    fun pauseAll(volumeHint: Int? = null): Report {
-        val volume = volumeHint ?: currentVolume()
-
+    fun pauseAll(): Report {
         val playing = playingControllers()
         if (playing.isNotEmpty()) {
             val targets = ArrayList<Target>(playing.size)
@@ -157,11 +150,11 @@ class AudioController(private val context: Context) {
                 )
                 runCatching { c.transportControls?.pause() }
             }
-            if (targets.isNotEmpty()) return Report(Via.SESSION, targets, volume)
+            if (targets.isNotEmpty()) return Report(Via.SESSION, targets)
         }
 
         val granted = requestFocus()
-        return Report(if (granted) Via.FOCUS else Via.NONE, emptyList(), volume)
+        return Report(if (granted) Via.FOCUS else Via.NONE, emptyList())
     }
 
     // ---------- 恢复 ----------
@@ -178,18 +171,11 @@ class AudioController(private val context: Context) {
                     }
                 }
                 if (!any) fallbackMediaPlay()
-                restoreVolume(report.volumeAtPause)
             }
 
-            Via.FOCUS -> {
-                abandonFocus()
-                restoreVolume(report.volumeAtPause)
-            }
+            Via.FOCUS -> abandonFocus()
 
-            Via.NONE -> {
-                fallbackMediaPlay()
-                restoreVolume(report.volumeAtPause)
-            }
+            Via.NONE -> fallbackMediaPlay()
         }
     }
 
@@ -198,16 +184,6 @@ class AudioController(private val context: Context) {
         runCatching {
             audioManager?.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY))
             audioManager?.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY))
-        }
-    }
-
-    /** 用户是按音量键把音频叫回来的，音量本身也被他改动了，这里还原成暂停前的值 */
-    private fun restoreVolume(volume: Int) {
-        runCatching {
-            val am = audioManager ?: return
-            if (am.getStreamVolume(AudioManager.STREAM_MUSIC) != volume) {
-                am.setStreamVolume(AudioManager.STREAM_MUSIC, volume, 0)
-            }
         }
     }
 
