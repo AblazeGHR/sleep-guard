@@ -107,6 +107,8 @@ class SleepGuardService : Service() {
     private var tickerJob: Job? = null
     /** 渐弱开始时的音量，只在「降没了却没暂停成」时用来做补偿 */
     private var fadeStartVolume = -1
+    /** 这次暂停是不是从渐弱状态来的：决定续播时要不要还原音量 */
+    private var pausedInFadeMode = false
     private var wakeLock: PowerManager.WakeLock? = null
     private var anchor: MediaSession? = null
     private var noisy: BroadcastReceiver? = null
@@ -195,6 +197,7 @@ class SleepGuardService : Service() {
         GuardState.fadeVolume.value = 0
         GuardState.fadeMax.value = 0
         fadeStartVolume = -1
+        pausedInFadeMode = false
     }
 
     // ---------- 启动 ----------
@@ -319,6 +322,7 @@ class SleepGuardService : Service() {
         if (phase != Phase.ARMED && phase != Phase.FADING) return
         timerJob?.cancel()
         fadeJob?.cancel()
+        pausedInFadeMode = phase == Phase.FADING
 
         val r = audio.pauseAll()
         report = r
@@ -399,7 +403,7 @@ class SleepGuardService : Service() {
         windowJob?.cancel()
         // 先把状态切成 ARMED 再动音量：恢复音量会触发监听，此时若还是 PAUSED 会自己续播自己
         GuardState.phase.value = Phase.ARMED
-        report?.let { audio.resume(it) }
+        report?.let { audio.resume(it, restore = !pausedInFadeMode) }
         report = null
         GuardState.lastBookmark.value?.let { bm ->
             scope.launch { GuardStore.markResumed(this@SleepGuardService, bm.at) }

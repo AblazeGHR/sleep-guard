@@ -37,6 +37,7 @@ class AudioController(private val context: Context) {
     data class Report(
         val via: Via,
         val targets: List<Target>,
+        val volumeAtPause: Int,
     )
 
     private val audioManager: AudioManager? =
@@ -128,6 +129,7 @@ class AudioController(private val context: Context) {
     // ---------- 暂停 ----------
 
     fun pauseAll(): Report {
+        val volume = currentVolume()
         val playing = playingControllers()
         if (playing.isNotEmpty()) {
             val targets = ArrayList<Target>(playing.size)
@@ -150,16 +152,21 @@ class AudioController(private val context: Context) {
                 )
                 runCatching { c.transportControls?.pause() }
             }
-            if (targets.isNotEmpty()) return Report(Via.SESSION, targets)
+            if (targets.isNotEmpty()) return Report(Via.SESSION, targets, volume)
         }
 
         val granted = requestFocus()
-        return Report(if (granted) Via.FOCUS else Via.NONE, emptyList())
+        return Report(if (granted) Via.FOCUS else Via.NONE, emptyList(), volume)
     }
 
     // ---------- 恢复 ----------
 
-    fun resume(report: Report) {
+    /**
+     * @param restore 要不要把音量恢复成暂停前的值。
+     *   模式 A（直接暂停）要：音量没动过，用户按键只是叫醒它，不该顺带改掉他的音量。
+     *   模式 B（降到 0 才暂停）不要：音量本来就是 0，恢复旧值会把渐弱的结果抹掉。
+     */
+    fun resume(report: Report, restore: Boolean = true) {
         when (report.via) {
             Via.SESSION -> {
                 val packages = report.targets.map { it.packageName }.toSet()
@@ -176,6 +183,16 @@ class AudioController(private val context: Context) {
             Via.FOCUS -> abandonFocus()
 
             Via.NONE -> fallbackMediaPlay()
+        }
+        if (restore) applyVolume(report.volumeAtPause)
+    }
+
+    private fun applyVolume(index: Int) {
+        runCatching {
+            val am = audioManager ?: return
+            if (am.getStreamVolume(AudioManager.STREAM_MUSIC) != index) {
+                am.setStreamVolume(AudioManager.STREAM_MUSIC, index, 0)
+            }
         }
     }
 
