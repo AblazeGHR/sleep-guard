@@ -20,21 +20,22 @@ import androidx.core.content.ContextCompat
  *    System 里的 volume_* 值，观察这些 key 等价于观察到了按键。
  *    盲区：音量已经在 0 或最大时再按不产生变化。
  *
- * 2. SCREEN —— 电源键。系统同样不把 KEYCODE_POWER 交给第三方，但它带来的状态变化能收到：
- *    - ACTION_SCREEN_OFF：按电源键灭屏，或屏幕超时自动熄灭（两种都说明人还醒着）
- *    - ACTION_USER_PRESENT：亮屏后解锁，误判率极低
- *    - ACTION_SCREEN_ON 且未锁屏：抬起唤醒之类的小动作
- *    刻意不听「亮屏 + 锁屏界面」——那多半是来通知时屏幕闪一下，人可能睡得很沉。
+ * 2. 电源键 / 屏幕 —— 系统不把 KEYCODE_POWER 交给第三方，但它带来的状态变化能收到。
+ *    这里只负责把四种事件原样上报，算不算「还醒着」由业务层按用户设置决定：
+ *    - SCREEN_OFF：按电源键灭屏，或屏幕超时自动熄灭
+ *    - UNLOCK：亮屏后解锁
+ *    - SCREEN_ON_UNLOCKED：亮屏且未锁屏（抬起唤醒之类）
+ *    - SCREEN_ON_LOCKED：亮屏但停在锁屏界面（多半是来通知时闪一下）
  *
- * 注意这里不做「程序改音量」的过滤：渐弱模式每几秒就会 setStreamVolume 一次，
- * 用时间窗口屏蔽会把用户真正的按键也一起吃掉。判断交给上层比较「当前音量 vs 我们设的值」。
+ * 注意这里不做「程序改音量」的过滤：渐弱模式每隔几分钟就会 setStreamVolume 一次，
+ * 用时间窗口屏蔽会把用户真正的按键也一起吃掉。判断交给上层按当前音量来定。
  */
 class AwakeSignalWatcher(
     private val context: Context,
     private val onAwake: (Signal) -> Unit,
 ) {
 
-    enum class Signal { VOLUME, SCREEN }
+    enum class Signal { VOLUME, SCREEN_OFF, UNLOCK, SCREEN_ON_UNLOCKED, SCREEN_ON_LOCKED }
 
     private val handler = Handler(Looper.getMainLooper())
     private var lastFiredAt = 0L
@@ -59,10 +60,11 @@ class AwakeSignalWatcher(
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context?, intent: Intent?) {
             when (intent?.action) {
-                Intent.ACTION_SCREEN_OFF -> fire(Signal.SCREEN)
-                Intent.ACTION_USER_PRESENT -> fire(Signal.SCREEN)
+                Intent.ACTION_SCREEN_OFF -> fire(Signal.SCREEN_OFF)
+                Intent.ACTION_USER_PRESENT -> fire(Signal.UNLOCK)
                 Intent.ACTION_SCREEN_ON -> {
-                    if (keyguard?.isKeyguardLocked == false) fire(Signal.SCREEN)
+                    val locked = keyguard?.isKeyguardLocked ?: true
+                    fire(if (locked) Signal.SCREEN_ON_LOCKED else Signal.SCREEN_ON_UNLOCKED)
                 }
             }
         }

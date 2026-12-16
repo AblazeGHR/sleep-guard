@@ -87,6 +87,50 @@ fun SettingsScreen(
             )
         }
 
+        SectionCard("什么算「还醒着」") {
+            Text(
+                "计时中，下面这些动作会把计时清零。音量键始终算。",
+                fontSize = 11.sp,
+                color = TextSecondary,
+                lineHeight = 16.sp,
+            )
+            Spacer(Modifier.height(6.dp))
+            SwitchRow(
+                title = "按电源键灭屏",
+                subtitle = "包括屏幕超时自动熄灭",
+                checked = settings.screenOffReset,
+                onCheckedChange = { v -> save { it.copy(screenOffReset = v) } },
+            )
+            Spacer(Modifier.height(6.dp))
+            SwitchRow(
+                title = "亮屏后解锁",
+                subtitle = "误判率最低的信号",
+                checked = settings.unlockReset,
+                onCheckedChange = { v -> save { it.copy(unlockReset = v) } },
+            )
+            Spacer(Modifier.height(6.dp))
+            SwitchRow(
+                title = "亮屏且未锁屏",
+                subtitle = "抬起唤醒这类小动作",
+                checked = settings.screenOnUnlockedReset,
+                onCheckedChange = { v -> save { it.copy(screenOnUnlockedReset = v) } },
+            )
+            Spacer(Modifier.height(6.dp))
+            SwitchRow(
+                title = "亮屏但仍锁着",
+                subtitle = "来通知时屏幕会闪一下，容易误判",
+                checked = settings.screenOnLockedReset,
+                onCheckedChange = { v -> save { it.copy(screenOnLockedReset = v) } },
+            )
+            Spacer(Modifier.height(10.dp))
+            SwitchRow(
+                title = "暂停后屏幕动作也能续播",
+                subtitle = "默认只有音量键能续播，避免半夜看时间把声音放出来",
+                checked = settings.screenResumeOnPause,
+                onCheckedChange = { v -> save { it.copy(screenResumeOnPause = v) } },
+            )
+        }
+
         SectionCard("触发与反馈") {
             SwitchRow(
                 title = "耳机断开也算睡着",
@@ -220,7 +264,7 @@ fun SettingsScreen(
         ) {
             Column(Modifier.weight(1f)) {
                 Text("睡了吗", fontSize = 13.sp, color = TextPrimary)
-                Text("v0.2.3 · com.areyouasleep", fontSize = 11.sp, color = TextSecondary)
+                Text("v0.2.4 · com.areyouasleep", fontSize = 11.sp, color = TextSecondary)
             }
             Text("本地运行", fontSize = 11.sp, color = AccentDim)
         }

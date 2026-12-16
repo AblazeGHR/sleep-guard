@@ -20,6 +20,16 @@ data class GuardSettings(
     val fadeStep: Int = 1,
     /** 渐弱时每步间隔几分钟 */
     val fadeIntervalMin: Int = 3,
+    /** 按电源键灭屏（或屏幕超时熄灭）算不算「还醒着」 */
+    val screenOffReset: Boolean = true,
+    /** 亮屏后解锁算不算 */
+    val unlockReset: Boolean = true,
+    /** 亮屏且未锁屏（抬起唤醒之类）算不算 */
+    val screenOnUnlockedReset: Boolean = true,
+    /** 亮屏但停在锁屏界面算不算，默认关：来通知时屏幕会闪一下 */
+    val screenOnLockedReset: Boolean = false,
+    /** 暂停之后，屏幕动作能不能触发续播（默认只有音量键可以） */
+    val screenResumeOnPause: Boolean = false,
 )
 
 enum class Phase {

@@ -34,6 +34,11 @@ object GuardStore {
     // 0.2.0 的旧字段，只用于一次性迁移，迁移后会被删掉
     private val K_LEGACY_FADE = booleanPreferencesKey("fade_enabled")
     private val K_LEGACY_FADE_INTERVAL_SEC = intPreferencesKey("fade_interval_sec")
+    private val K_SCREEN_OFF = booleanPreferencesKey("screen_off_reset")
+    private val K_UNLOCK = booleanPreferencesKey("unlock_reset")
+    private val K_SCREEN_ON_UNLOCKED = booleanPreferencesKey("screen_on_unlocked_reset")
+    private val K_SCREEN_ON_LOCKED = booleanPreferencesKey("screen_on_locked_reset")
+    private val K_SCREEN_RESUME = booleanPreferencesKey("screen_resume_on_pause")
     private val K_ONBOARDED = booleanPreferencesKey("onboarded")
     private val K_BOOKMARKS = stringPreferencesKey("bookmarks")
     private val K_SNAPSHOT = stringPreferencesKey("last_snapshot")
@@ -60,6 +65,11 @@ object GuardStore {
             pauseMode = mode,
             fadeStep = p[K_FADE_STEP] ?: 1,
             fadeIntervalMin = intervalMin,
+            screenOffReset = p[K_SCREEN_OFF] ?: true,
+            unlockReset = p[K_UNLOCK] ?: true,
+            screenOnUnlockedReset = p[K_SCREEN_ON_UNLOCKED] ?: true,
+            screenOnLockedReset = p[K_SCREEN_ON_LOCKED] ?: false,
+            screenResumeOnPause = p[K_SCREEN_RESUME] ?: false,
         )
     }
 
@@ -75,6 +85,11 @@ object GuardStore {
             p[K_PAUSE_MODE] = if (next.pauseMode == PauseMode.FADE) "fade" else "direct"
             p[K_FADE_STEP] = next.fadeStep.coerceIn(1, 5)
             p[K_FADE_INTERVAL_MIN] = next.fadeIntervalMin.coerceIn(1, 30)
+            p[K_SCREEN_OFF] = next.screenOffReset
+            p[K_UNLOCK] = next.unlockReset
+            p[K_SCREEN_ON_UNLOCKED] = next.screenOnUnlockedReset
+            p[K_SCREEN_ON_LOCKED] = next.screenOnLockedReset
+            p[K_SCREEN_RESUME] = next.screenResumeOnPause
             // 新字段写进去之后，旧字段就没用了
             p.remove(K_LEGACY_FADE)
             p.remove(K_LEGACY_FADE_INTERVAL_SEC)

@@ -424,18 +424,27 @@ class SleepGuardService : Service() {
     }
 
     /**
-     * 音量键和电源键的区别在这里：
-     * 计时中（ARMED）两者都算「还醒着」，重置计时；
-     * 渐弱中（FADING）只认音量键——调大就取消，调小就更快；
-     * 已暂停（PAUSED）也只认音量键——半夜按电源键看时间，不该把有声书放出来。
+     * 音量键和屏幕事件的分工：
+     * - 计时中（ARMED）：音量键必定算「还醒着」；四种屏幕事件按设置逐项决定
+     * - 渐弱中（FADING）：只认音量键——那里规则是「音量归零才暂停」，屏幕动作不该干预
+     * - 已暂停（PAUSED）：默认只认音量键；打开 screenResumeOnPause 后屏幕动作也能续播
      */
     private fun onAwakeSignal(signal: AwakeSignalWatcher.Signal) {
+        val isVolume = signal == AwakeSignalWatcher.Signal.VOLUME
         when (GuardState.phase.value) {
-            Phase.ARMED -> arm()
-            Phase.FADING -> if (signal == AwakeSignalWatcher.Signal.VOLUME) onFadeVolumeTouched()
-            Phase.PAUSED -> if (signal == AwakeSignalWatcher.Signal.VOLUME) resumeFromPause()
+            Phase.ARMED -> if (isVolume || countsAsAwake(signal)) arm()
+            Phase.FADING -> if (isVolume) onFadeVolumeTouched()
+            Phase.PAUSED -> if (isVolume || settings.screenResumeOnPause) resumeFromPause()
             else -> Unit
         }
+    }
+
+    private fun countsAsAwake(signal: AwakeSignalWatcher.Signal): Boolean = when (signal) {
+        AwakeSignalWatcher.Signal.VOLUME -> true
+        AwakeSignalWatcher.Signal.SCREEN_OFF -> settings.screenOffReset
+        AwakeSignalWatcher.Signal.UNLOCK -> settings.unlockReset
+        AwakeSignalWatcher.Signal.SCREEN_ON_UNLOCKED -> settings.screenOnUnlockedReset
+        AwakeSignalWatcher.Signal.SCREEN_ON_LOCKED -> settings.screenOnLockedReset
     }
 
     // ---------- 耳机断连（可选触发） ----------
